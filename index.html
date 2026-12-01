@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Downloader</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#101828;--muted:#5b6577;--line:#d5dbe4;--accent:#2b50f0;--ok:#138a5b;--bad:#c93232;--yt:#c9302c;--tw:#7a3ff2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+main{max-width:780px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 28px}
+.paste{display:flex;gap:10px}
+.paste input{flex:1;min-width:0;font:inherit;font-size:1.05rem;padding:16px 18px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink)}
+.paste input:focus{outline:none;box-shadow:5px 5px 0 var(--accent)}
+button,.btn{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:12px 18px;cursor:pointer;text-decoration:none;display:inline-block;line-height:1.2}
+button:focus-visible,.btn:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+.err{color:var(--bad);font-weight:500;margin:12px 0 0;min-height:1.5em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:18px}
+.info{display:grid;grid-template-columns:220px 1fr;gap:18px}
+.info img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--line)}
+.info h2{font-size:1.2rem;line-height:1.25;margin:0 0 6px}
+.meta{color:var(--muted);font-size:.95rem;display:flex;flex-wrap:wrap;gap:4px 14px}
+.chip{font-weight:700;font-size:.85rem;padding:1px 9px;border-radius:99px;color:#fff}
+.chip.youtube{background:var(--yt)}.chip.twitch{background:var(--tw)}
+.opts{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+label{display:flex;flex-direction:column;font-size:.9rem;color:var(--muted);gap:4px}
+select,.opts input{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.opts input{width:110px}
+details{width:100%}summary{cursor:pointer;color:var(--accent);font-weight:700}
+.trim{display:flex;gap:14px;margin-top:10px}
+h3{font-size:1.1rem;margin:38px 0 0}
+ul{list-style:none;padding:0;margin:0}
+.job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.job-title{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state{font-size:.9rem;color:var(--muted);white-space:nowrap}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+.bar.indet i{width:35%;animation:slide 1.2s linear infinite}
+.bar.done i{background:var(--ok)}.bar.bad i{background:var(--bad)}
+@keyframes slide{from{margin-left:-35%}to{margin-left:100%}}
+.detail{color:var(--muted);font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:8px;flex-shrink:0}.acts .btn,.acts button{padding:7px 12px;font-size:.9rem}
+.empty{color:var(--muted);margin-top:12px}
+@media(max-width:640px){.info{grid-template-columns:1fr}.paste{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.bar.indet i{animation:none;width:100%;opacity:.4}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Video Downloader</h1>
+  <p class="sub">YouTube videos, Twitch clips and Twitch VODs.</p>
+
+  <div class="paste">
+    <input id="url" type="url" placeholder="Paste a YouTube or Twitch link" autocomplete="off" autofocus>
+    <button id="check" class="primary">Get video</button>
+  </div>
+  <p id="err" class="err" role="alert"></p>
+
+  <section id="card" class="card" hidden>
+    <div class="info">
+      <img id="thumb" alt="" referrerpolicy="no-referrer">
+      <div>
+        <h2 id="title"></h2>
+        <div class="meta"><span id="chip" class="chip"></span><span id="by"></span><span id="dur"></span></div>
+      </div>
+    </div>
+    <div class="opts">
+      <div class="seg" role="group" aria-label="Format">
+        <button id="m-video" aria-pressed="true">Video MP4</button>
+        <button id="m-audio" aria-pressed="false">Audio MP3 320</button>
+      </div>
+      <label id="qwrap">Quality<select id="quality"></select></label>
+      <details>
+        <summary>Download only part of it</summary>
+        <div class="trim">
+          <label>Start<input id="start" placeholder="1:30"></label>
+          <label>End<input id="end" placeholder="2:45"></label>
+        </div>
+      </details>
+      <button id="go" class="primary">Download</button>
+    </div>
+  </section>
+
+  <h3>Downloads</h3>
+  <ul id="jobs"></ul>
+  <p id="none" class="empty">Nothing yet. Finished files are saved to your Downloads folder.</p>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let info = null, mode = 'video';
+const els = new Map();
+
+const fmtDur = s => { if (!s) return ''; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
+const api = async (path, method = 'GET', body) => {
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+};
+const setErr = m => $('#err').textContent = m || '';
+
+async function check() {
+  const url = $('#url').value.trim();
+  if (!url) return;
+  setErr(''); $('#check').disabled = true; $('#check').textContent = 'Reading...';
+  try { info = await api('/api/info', 'POST', { url }); showInfo(); }
+  catch (e) { info = null; $('#card').hidden = true; setErr(e.message); }
+  $('#check').disabled = false; $('#check').textContent = 'Get video';
+}
+
+function showInfo() {
+  $('#card').hidden = false;
+  $('#thumb').src = info.thumbnail || '';
+  $('#title').textContent = info.title;
+  $('#chip').textContent = info.platform === 'twitch' ? 'Twitch' : 'YouTube';
+  $('#chip').className = 'chip ' + info.platform;
+  $('#by').textContent = info.uploader || '';
+  $('#dur').textContent = fmtDur(info.duration);
+  $('#quality').innerHTML = '<option value="best">Best available</option>' + info.heights.map(h => `<option value="${h}">${h}p</option>`).join('');
+}
+
+function setMode(m) {
+  mode = m;
+  $('#m-video').setAttribute('aria-pressed', m === 'video');
+  $('#m-audio').setAttribute('aria-pressed', m === 'audio');
+  $('#qwrap').hidden = m === 'audio';
+}
+
+async function start() {
+  setErr('');
+  try {
+    const j = await api('/api/download', 'POST', { url: info.url, title: info.title, platform: info.platform, mode,
+      quality: $('#quality').value, start: $('#start').value, end: $('#end').value });
+    tick();
+  } catch (e) { setErr(e.message); }
+}
+
+function upsert(j) {
+  let el = els.get(j.id);
+  if (!el) {
+    el = document.createElement('li'); el.className = 'job';
+    el.innerHTML = '<div class="row"><span class="job-title"></span><span class="state"></span></div><div class="bar"><i></i></div><div class="row"><span class="detail"></span><span class="acts"></span></div>';
+    el.querySelector('.job-title').textContent = j.title;
+    $('#jobs').prepend(el); els.set(j.id, el);
+  }
+  const bar = el.querySelector('.bar'), pct = j.percent;
+  bar.className = 'bar' + (j.status === 'done' ? ' done' : j.status === 'error' ? ' bad' : (j.status === 'downloading' && pct == null) ? ' indet' : '');
+  bar.firstChild.style.width = pct == null ? '' : Math.min(100, pct) + '%';
+  const names = { queued: 'Waiting', downloading: pct == null ? 'Downloading' : 'Downloading ' + Math.round(pct) + '%', processing: j.message, done: 'Saved', error: 'Failed', cancelled: 'Cancelled' };
+  el.querySelector('.state').textContent = names[j.status];
+  const spd = j.speed ? (j.speed / 1e6).toFixed(1) + ' MB/s' : '', eta = j.eta ? j.eta + ' s left' : '';
+  el.querySelector('.detail').textContent = j.status === 'done' ? `${j.filename} (${fmtSize(j.size)})` : j.status === 'error' ? j.error : [spd, eta].filter(Boolean).join('  ');
+  const acts = el.querySelector('.acts'), key = j.status;
+  if (acts.dataset.k !== key) {
+    acts.dataset.k = key; acts.innerHTML = '';
+    if (key === 'done') acts.insertAdjacentHTML('beforeend', '<button class="primary" data-a="show">Show in folder</button>');
+    if (['queued', 'downloading', 'processing'].includes(key)) acts.insertAdjacentHTML('beforeend', '<button data-a="cancel">Cancel</button>');
+    else acts.insertAdjacentHTML('beforeend', '<button data-a="remove">Remove</button>');
+    acts.querySelectorAll('button').forEach(b => b.onclick = async () => {
+      if (b.dataset.a === 'cancel') await api(`/api/jobs/${j.id}/cancel`, 'POST');
+      else if (b.dataset.a === 'show') await api(`/api/reveal/${j.id}`, 'POST');
+      else { await api(`/api/jobs/${j.id}`, 'DELETE'); el.remove(); els.delete(j.id); }
+    });
+  }
+}
+
+async function tick() {
+  try {
+    const list = await api('/api/jobs');
+    list.forEach(upsert);
+    const ids = new Set(list.map(j => j.id));
+    els.forEach((el, id) => { if (!ids.has(id)) { el.remove(); els.delete(id); } });
+    $('#none').hidden = list.length > 0;
+  } catch (e) {}
+}
+
+$('#check').onclick = check;
+$('#url').addEventListener('keydown', e => e.key === 'Enter' && check());
+$('#url').addEventListener('paste', () => setTimeout(check, 50));
+$('#m-video').onclick = () => setMode('video');
+$('#m-audio').onclick = () => setMode('audio');
+$('#go').onclick = start;
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

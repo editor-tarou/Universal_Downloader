@@ -1,0 +1,5 @@
+flask
+yt-dlp[default]
+imageio-ffmpeg
+deno
+pywebview; sys_platform == "win32"
